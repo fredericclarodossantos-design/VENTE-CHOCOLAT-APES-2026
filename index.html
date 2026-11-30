@@ -22,7 +22,8 @@
   td.o { font-weight:700; color:var(--accent); vertical-align:top; border-right:1px solid var(--line); background:#fcfaf6; }
   tr.first td { border-top:2px solid var(--line); }
   tfoot td { background:#f8f3ec; font-weight:700; border-bottom:0; }
-  .actions { margin-top:14px; display:flex; gap:10px; }
+  .actions { margin-top:14px; display:flex; gap:10px; flex-wrap:wrap; }
+  .msg { margin-top:10px; font-size:.9rem; color:var(--muted); min-height:1.3em; }
   button { padding:8px 14px; border:1px solid var(--line); background:var(--card); border-radius:8px; font:inherit; font-size:.9rem; cursor:pointer; }
   @media print { .actions { display:none; } body { background:#fff; } }
 </style>
@@ -38,8 +39,19 @@
   </table>
   <div class="actions">
     <button id="raz">Tout décocher</button>
-    <button id="print">Imprimer</button>
+    <button id="save">Sauvegarder</button>
+    <button id="restore">Restaurer</button>
   </div>
+  <div id="zone" hidden>
+    <input type="file" id="fichier" accept=".txt,text/plain,.json" style="margin-top:10px;max-width:100%">
+    <textarea id="code" rows="4" style="width:100%;margin-top:10px;font:13px/1.3 monospace;padding:8px;border:1px solid var(--line);border-radius:8px"></textarea>
+    <div class="actions">
+      <button id="copier">Copier le code</button>
+      <button id="ok">Appliquer</button>
+      <button id="fermer">Fermer</button>
+    </div>
+  </div>
+  <div class="msg" id="msg"></div>
 </main>
 
 <script>
@@ -101,15 +113,85 @@ function afficher() {
   document.getElementById("reste").textContent = reste ? "reste " + reste : "tout est prêt";
 }
 
+const msg = t => { document.getElementById("msg").textContent = t; };
+const zone = document.getElementById("zone"), code = document.getElementById("code");
+
 document.getElementById("lignes").addEventListener("change", ev => {
   const k = ev.target.dataset.k;
   if (k === undefined) return;
   faits[k] = ev.target.checked; sauver(); afficher();
 });
 document.getElementById("raz").addEventListener("click", () => {
-  if (confirm("Décocher tous les produits ?")) { faits = {}; sauver(); afficher(); }
+  const b = document.getElementById("raz");
+  if (b.dataset.sur === "1") { b.dataset.sur = ""; b.textContent = "Tout décocher"; faits = {}; sauver(); afficher(); msg("Toutes les cases ont été décochées."); }
+  else { b.dataset.sur = "1"; b.textContent = "Confirmer ?"; setTimeout(() => { b.dataset.sur = ""; b.textContent = "Tout décocher"; }, 4000); }
 });
-document.getElementById("print").addEventListener("click", () => window.print());
+
+const ouvrir = (lecture) => {
+  zone.hidden = false;
+  document.getElementById("ok").hidden = lecture;
+  document.getElementById("copier").hidden = !lecture;
+  code.readOnly = lecture;
+  document.getElementById("fichier").hidden = lecture;
+};
+
+// enregistre un fichier texte sur l'appareil (téléchargement du navigateur)
+function enregistrerFichier(texte) {
+  try {
+    const nom = "apes-chocolats-sauvegarde-" + new Date().toISOString().slice(0, 10) + ".txt";
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([texte], { type: "text/plain" }));
+    a.download = nom;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    return true;
+  } catch (e) { return false; }
+}
+document.getElementById("fichier").addEventListener("change", ev => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { code.value = String(r.result); document.getElementById("ok").click(); };
+  r.readAsText(f);
+  ev.target.value = "";
+});
+document.getElementById("fermer").addEventListener("click", () => { zone.hidden = true; msg(""); });
+
+// Sauvegarder : enregistre un fichier sur l'appareil et affiche le code en copie de secours
+document.getElementById("save").addEventListener("click", () => {
+  const coches = Object.keys(faits).filter(k => faits[k]);
+  code.value = "APES1:" + JSON.stringify(coches);
+  ouvrir(true);
+  const ok = enregistrerFichier(code.value);
+  msg(ok
+    ? "Fichier de sauvegarde envoyé dans les téléchargements de l'appareil (" + coches.length + " ligne(s) cochée(s)). Le code ci-dessous en est une copie de secours."
+    : "L'enregistrement du fichier n'a pas abouti : copiez le code ci-dessous.");
+});
+document.getElementById("copier").addEventListener("click", async () => {
+  code.focus(); code.select();
+  try { await navigator.clipboard.writeText(code.value); msg("Code copié."); }
+  catch (e) { try { document.execCommand("copy"); msg("Code copié."); } catch (e2) { msg("Copiez le code sélectionné à la main."); } }
+});
+
+// Restaurer : relit un fichier de sauvegarde (ou un code collé) et recoche les produits
+document.getElementById("restore").addEventListener("click", () => {
+  code.value = "";
+  ouvrir(false);
+  msg("Choisissez le fichier de sauvegarde, ou collez le code, puis touchez Appliquer.");
+});
+document.getElementById("ok").addEventListener("click", () => {
+  try {
+    const t = code.value.trim();
+    if (t.indexOf("APES1:") !== 0) throw new Error("format");
+    const liste = JSON.parse(t.slice(6));
+    if (!Array.isArray(liste)) throw new Error("format");
+    faits = {};
+    liste.forEach(k => { if (cles.includes(k)) faits[k] = true; });
+    sauver(); afficher();
+    zone.hidden = true;
+    msg("Sauvegarde restaurée (" + Object.keys(faits).length + " ligne(s) cochée(s)).");
+  } catch (e) { msg("Ce code n'est pas une sauvegarde valide."); }
+});
 afficher();
 </script>
 </body>
