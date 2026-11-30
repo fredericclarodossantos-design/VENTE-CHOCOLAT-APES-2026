@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Chocolats de Noël 2026 – APES de Solers</title>
+<style>
+  :root { --bg:#faf7f2; --card:#fff; --ink:#2b2118; --muted:#7a6b5d; --line:#e6ddd2; --accent:#6b3f23; --ok:#2f7d4f; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:720px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { margin:0 0 4px; font-size:1.5rem; color:var(--accent); }
+  .sub { color:var(--muted); font-size:.9rem; margin-bottom:16px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  th, td { padding:12px 14px; border-bottom:1px solid var(--line); text-align:left; }
+  th { background:#f3ece3; font-size:.85rem; color:var(--muted); font-weight:600; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
+  td.c, th.c { text-align:center; width:90px; }
+  td.c input { width:24px; height:24px; accent-color:var(--ok); cursor:pointer; }
+  tr.done td.p, tr.done td.n { text-decoration:line-through; color:var(--muted); }
+  td.o { font-weight:700; color:var(--accent); vertical-align:top; border-right:1px solid var(--line); background:#fcfaf6; }
+  tr.first td { border-top:2px solid var(--line); }
+  tfoot td { background:#f8f3ec; font-weight:700; border-bottom:0; }
+  .actions { margin-top:14px; display:flex; gap:10px; }
+  button { padding:8px 14px; border:1px solid var(--line); background:var(--card); border-radius:8px; font:inherit; font-size:.9rem; cursor:pointer; }
+  @media print { .actions { display:none; } body { background:#fff; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Chocolats de Noël 2026</h1>
+  <div class="sub">APES de Solers · à préparer · données au <span id="maj"></span></div>
+  <table>
+    <thead><tr><th>N° commande</th><th>Produit</th><th class="n">Quantité</th><th class="c">Préparé</th></tr></thead>
+    <tbody id="lignes"></tbody>
+    <tfoot><tr><td colspan="2">Total</td><td class="n" id="total"></td><td class="c" id="reste"></td></tr></tfoot>
+  </table>
+  <div class="actions">
+    <button id="raz">Tout décocher</button>
+    <button id="print">Imprimer</button>
+  </div>
+</main>
+
+<script>
+/* ---------------------------------------------------------------
+   DONNÉES : une ligne par produit commandé, dans l'ordre de la commande.
+   [n° de commande, produit, quantité]
+   Pour mettre la page à jour, ajoutez les nouvelles lignes à la fin de
+   la liste puis enregistrez le fichier sur GitHub.
+   Aucun nom de client dans cette page.
+---------------------------------------------------------------- */
+const DONNEES_AU = "2026-11-30";
+const LIGNES = [
+  ["2600000002", "Douceurs d'Hiver", 1],
+  ["2600000002", "Douceurs Coco", 1],
+  ["2600000002", "Douceurs Orangettes", 1],
+  ["2600000002", "Douceurs Noix", 1],
+  ["2600000002", "Douceurs Amandes", 1],
+  ["2600000002", "Lot complet", 2],
+  ["2600000003", "Chocolat surprise", 6],
+  ["2600000004", "Douceurs Noix", 1],
+  ["2600000004", "Douceurs Coco", 1],
+  ["2600000005", "Chocolat surprise", 2],
+  ["2600000005", "Douceurs Amandes", 1],
+  ["2600000006", "Lot complet", 1],
+  ["2600000006", "Chocolat surprise", 3],
+  ["2600000007", "Sucette en chocolat", 1],
+  ["2600000007", "Chocolat surprise", 1],
+  ["2600000007", "Lot complet", 1],
+];
+/* --------------------------------------------------------------- */
+
+const CLE = "apes-choco-prepare-v3";
+let faits = {};
+try { faits = JSON.parse(localStorage.getItem(CLE) || "{}"); } catch (e) {}
+const sauver = () => { try { localStorage.setItem(CLE, JSON.stringify(faits)); } catch (e) {} };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+
+// une ligne est identifiée par son n° de commande, son produit et sa place dans la commande
+const cles = [];
+const vus = {};
+for (const [f, p] of LIGNES) { const k = f + "|" + p; vus[k] = (vus[k] || 0) + 1; cles.push(k + "|" + vus[k]); }
+
+function afficher() {
+  document.getElementById("maj").textContent = new Date(DONNEES_AU + "T12:00:00").toLocaleDateString("fr-FR");
+  const nb = [];
+  LIGNES.forEach(([f], i) => { if (i > 0 && LIGNES[i - 1][0] === f) nb[nb.length - 1].n++; else nb.push({ f, n: 1, i }); });
+  const debuts = {};
+  nb.forEach(g => { debuts[g.i] = g.n; });
+  document.getElementById("lignes").innerHTML = LIGNES.map(([f, p, q], i) => {
+    const k = cles[i], debut = i in debuts;
+    return `<tr class="${debut ? "first " : ""}${faits[k] ? "done" : ""}">` +
+      (debut ? `<td class="o" rowspan="${debuts[i]}">${esc(f)}</td>` : "") +
+      `<td class="p">${esc(p)}</td><td class="n">${q}</td>` +
+      `<td class="c"><input type="checkbox" data-k="${esc(k)}" ${faits[k] ? "checked" : ""} aria-label="Préparé : ${esc(p)}, commande ${esc(f)}"></td></tr>`;
+  }).join("");
+  const total = LIGNES.reduce((s, [, , q]) => s + q, 0);
+  const reste = LIGNES.reduce((s, [, , q], i) => s + (faits[cles[i]] ? 0 : q), 0);
+  document.getElementById("total").textContent = total;
+  document.getElementById("reste").textContent = reste ? "reste " + reste : "tout est prêt";
+}
+
+document.getElementById("lignes").addEventListener("change", ev => {
+  const k = ev.target.dataset.k;
+  if (k === undefined) return;
+  faits[k] = ev.target.checked; sauver(); afficher();
+});
+document.getElementById("raz").addEventListener("click", () => {
+  if (confirm("Décocher tous les produits ?")) { faits = {}; sauver(); afficher(); }
+});
+document.getElementById("print").addEventListener("click", () => window.print());
+afficher();
+</script>
+</body>
+</html>
